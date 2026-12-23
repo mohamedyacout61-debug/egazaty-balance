@@ -216,5 +216,116 @@
     return lines.join('\n');
   }
 
-  return { TYPES: TYPES, EFFECTS: EFFECTS, KEYS: KEYS, CREWS: CREWS, MONTHS_AR: MONTHS_AR, computeBalances: computeBalances, warnings: warnings, fmt: fmt, crewShift: crewShift, periodRange: periodRange, periodOfDate: periodOfDate, monthlyReport: monthlyReport, reportText: reportText };
+  // ===== العطلات الرسمية المصرية 2026-2028 (منقولة من تطبيق «ورديتي إيه؟» بنفس القائمة) =====
+  // العيدان ووقفة عرفات ثابتة في أيامها. باقي العطلات يقدر الفني يبدلها بين:
+  // في يومها (الافتراضي) / مرحلة للخميس اللي بعدها / مش عطلة السنة دي.
+  // مواعيد العيدين وبعض العطلات الهجرية فلكية متوقعة وتتأكد رسميًا قربها.
+  var HOLIDAYS = [
+    { id: '2026-01-07', date: '2026-01-07', name: 'عيد الميلاد المجيد', eid: false },
+    { id: '2026-01-25', date: '2026-01-25', name: 'عيد الشرطة وثورة 25 يناير', eid: false },
+    { id: '2026-03-20', date: '2026-03-20', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2026-03-21', date: '2026-03-21', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2026-03-22', date: '2026-03-22', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2026-04-13', date: '2026-04-13', name: 'شم النسيم', eid: false },
+    { id: '2026-04-25', date: '2026-04-25', name: 'عيد تحرير سيناء', eid: false },
+    { id: '2026-05-01', date: '2026-05-01', name: 'عيد العمال', eid: false },
+    { id: '2026-05-26', date: '2026-05-26', name: 'وقفة عرفات', eid: true },
+    { id: '2026-05-27', date: '2026-05-27', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2026-05-28', date: '2026-05-28', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2026-05-29', date: '2026-05-29', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2026-05-30', date: '2026-05-30', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2026-06-16', date: '2026-06-16', name: 'رأس السنة الهجرية*', eid: false },
+    { id: '2026-06-30', date: '2026-06-30', name: 'ذكرى ثورة 30 يونيو', eid: false },
+    { id: '2026-07-23', date: '2026-07-23', name: 'ذكرى ثورة 23 يوليو', eid: false },
+    { id: '2026-08-26', date: '2026-08-26', name: 'المولد النبوي الشريف*', eid: false },
+    { id: '2026-10-06', date: '2026-10-06', name: 'عيد القوات المسلحة', eid: false },
+    { id: '2027-01-07', date: '2027-01-07', name: 'عيد الميلاد المجيد', eid: false },
+    { id: '2027-01-25', date: '2027-01-25', name: 'عيد الشرطة وثورة 25 يناير', eid: false },
+    { id: '2027-03-09', date: '2027-03-09', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2027-03-10', date: '2027-03-10', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2027-03-11', date: '2027-03-11', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2027-04-25', date: '2027-04-25', name: 'عيد تحرير سيناء', eid: false },
+    { id: '2027-05-01', date: '2027-05-01', name: 'عيد العمال', eid: false },
+    { id: '2027-05-03', date: '2027-05-03', name: 'شم النسيم', eid: false },
+    { id: '2027-05-15', date: '2027-05-15', name: 'وقفة عرفات', eid: true },
+    { id: '2027-05-16', date: '2027-05-16', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2027-05-17', date: '2027-05-17', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2027-05-18', date: '2027-05-18', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2027-05-19', date: '2027-05-19', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2027-06-06', date: '2027-06-06', name: 'رأس السنة الهجرية*', eid: false },
+    { id: '2027-06-30', date: '2027-06-30', name: 'ذكرى ثورة 30 يونيو', eid: false },
+    { id: '2027-07-23', date: '2027-07-23', name: 'ذكرى ثورة 23 يوليو', eid: false },
+    { id: '2027-08-15', date: '2027-08-15', name: 'المولد النبوي الشريف*', eid: false },
+    { id: '2027-10-06', date: '2027-10-06', name: 'عيد القوات المسلحة', eid: false },
+    { id: '2028-01-07', date: '2028-01-07', name: 'عيد الميلاد المجيد', eid: false },
+    { id: '2028-01-25', date: '2028-01-25', name: 'عيد الشرطة وثورة 25 يناير', eid: false },
+    { id: '2028-02-27', date: '2028-02-27', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2028-02-28', date: '2028-02-28', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2028-02-29', date: '2028-02-29', name: 'عيد الفطر المبارك', eid: true },
+    { id: '2028-04-17', date: '2028-04-17', name: 'شم النسيم', eid: false },
+    { id: '2028-04-25', date: '2028-04-25', name: 'عيد تحرير سيناء', eid: false },
+    { id: '2028-05-01', date: '2028-05-01', name: 'عيد العمال', eid: false },
+    { id: '2028-05-04', date: '2028-05-04', name: 'وقفة عرفات', eid: true },
+    { id: '2028-05-05', date: '2028-05-05', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2028-05-06', date: '2028-05-06', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2028-05-07', date: '2028-05-07', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2028-05-08', date: '2028-05-08', name: 'عيد الأضحى المبارك', eid: true },
+    { id: '2028-05-25', date: '2028-05-25', name: 'رأس السنة الهجرية*', eid: false },
+    { id: '2028-06-30', date: '2028-06-30', name: 'ذكرى ثورة 30 يونيو', eid: false },
+    { id: '2028-07-23', date: '2028-07-23', name: 'ذكرى ثورة 23 يوليو', eid: false },
+    { id: '2028-08-03', date: '2028-08-03', name: 'المولد النبوي الشريف*', eid: false },
+    { id: '2028-10-06', date: '2028-10-06', name: 'عيد القوات المسلحة', eid: false }
+  ];
+
+  // الخميس اللي بعد تاريخ (لو اليوم نفسه خميس يبقى الخميس اللي بعده بأسبوع)
+  function nextThursday(dateStr) {
+    var ms = parseIso(dateStr);
+    if (ms === null) return null;
+    var dow = new Date(ms).getUTCDay(); // 0 الأحد ... 4 الخميس
+    var delta = (4 - dow + 7) % 7;
+    if (delta === 0) delta = 7;
+    var d = new Date(ms + delta * 86400000);
+    return isoOf(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+
+  // حالة عطلة حسب اختيار الفني: eid | actual | moved | off
+  function holidayStatus(h, overrides) {
+    if (h.eid) return 'eid';
+    var o = overrides && overrides[h.id];
+    return (o === 'moved' || o === 'off') ? o : 'actual';
+  }
+
+  function holidayEffectiveDate(h, overrides) {
+    var st = holidayStatus(h, overrides);
+    if (st === 'off') return null;
+    if (st === 'moved') return nextThursday(h.date);
+    return h.date;
+  }
+
+  // العطلات الواقعة فعليًا في يوم معين (بعد الترحيل/الإلغاء)
+  function holidaysOnDate(dateStr, overrides) {
+    var out = [];
+    HOLIDAYS.forEach(function (h) {
+      var eff = holidayEffectiveDate(h, overrides);
+      if (eff === dateStr) {
+        out.push({ id: h.id, date: h.date, name: h.name, eid: h.eid, status: holidayStatus(h, overrides), effective: eff, thu: nextThursday(h.date) });
+      }
+    });
+    return out;
+  }
+
+  // عطلات أصلها في اليوم ده لكن مرحلة أو ملغية (عشان الفني يقدر يرجعها من نفس اليوم)
+  function holidaysOriginOnDate(dateStr, overrides) {
+    var out = [];
+    HOLIDAYS.forEach(function (h) {
+      if (h.date !== dateStr || h.eid) return;
+      var st = holidayStatus(h, overrides);
+      if (st === 'moved' || st === 'off') {
+        out.push({ id: h.id, date: h.date, name: h.name, eid: h.eid, status: st, effective: holidayEffectiveDate(h, overrides), thu: nextThursday(h.date) });
+      }
+    });
+    return out;
+  }
+
+  return { TYPES: TYPES, EFFECTS: EFFECTS, KEYS: KEYS, CREWS: CREWS, MONTHS_AR: MONTHS_AR, computeBalances: computeBalances, warnings: warnings, fmt: fmt, crewShift: crewShift, periodRange: periodRange, periodOfDate: periodOfDate, monthlyReport: monthlyReport, reportText: reportText, HOLIDAYS: HOLIDAYS, nextThursday: nextThursday, holidayStatus: holidayStatus, holidayEffectiveDate: holidayEffectiveDate, holidaysOnDate: holidaysOnDate, holidaysOriginOnDate: holidaysOriginOnDate };
 });

@@ -41,6 +41,14 @@
   .day.rest { background:#12291c; border-color:#2f6b45; }
   .day.rest-first { background:#14532d; border:2px solid #4ade80; }
   .day .rest-tag { font-size:9.5px; color:#86efac; font-weight:700; margin-top:2px; line-height:1.4; }
+  .day.holiday { border:2px solid #f59e0b; background:#2b2108; }
+  .day .hol-tag { font-size:9.5px; margin-top:3px; border-radius:6px; padding:1px 2px; background:#f59e0b; color:#1c1206; font-weight:800; line-height:1.45; }
+  .hol-box { background:#2b2108; border:1px solid #f59e0b; border-radius:12px; padding:12px; margin-bottom:12px; }
+  .hol-box .hol-name { font-size:16px; font-weight:800; color:#fcd34d; margin-bottom:4px; }
+  .hol-box .hol-note { font-size:13px; color:#fde68a; margin-bottom:8px; }
+  .hol-box .opt { margin-bottom:8px; }
+  .hol-box .opt:last-child { margin-bottom:0; }
+  .opt.hol-work { background:#059669; border-color:#34d399; color:#ecfdf5; font-weight:800; justify-content:center; }
   .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:10px; font-size:12px; color:#cbd5e1; }
   .legend .sw { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin-inline-end:5px; }
   .crew-row { display:flex; gap:8px; margin:8px 0 4px; }
@@ -117,7 +125,7 @@
       <div class="dow"><div>السبت</div><div>الأحد</div><div>الاتنين</div><div>التلات</div><div>الأربع</div><div>الخميس</div><div>الجمعة</div></div>
       <div class="grid" id="grid"></div>
       <div class="legend" id="legend"></div>
-      <div class="hint">دوس على أي يوم عشان تعلّم عليه: إجازة، إذن نص يوم، أو إضافي. التعليمة الواحدة لليوم، وتقدر تغيّرها أو تمسحها في أي وقت.</div>
+      <div class="hint">دوس على أي يوم عشان تعلّم عليه: إجازة، إذن نص يوم، أو إضافي. العطلات الرسمية معلّمة بالدهبي باسمها، ولو عطلة اترحلت للخميس أو اتلغت دوس عليها وبدّلها من نافذة اليوم. ولو نزلت شغل في عطلة رسمية علّمها «إضافي كامل».</div>
     </div>
   </section>
 
@@ -198,7 +206,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="logic.js?v=1.4"></script>
+<script src="logic.js?v=1.5"></script>
 <script>
 (function () {
   'use strict';
@@ -206,7 +214,7 @@
   // حماية من عدم تطابق الكاش: لو logic.js اللي وصل أقدم من الصفحة (نوع ناقص)،
   // أعد التحميل مرة واحدة برابط جديد يعدّي كاش المتصفح، بدل ما الضغط على اليوم يقع.
   var EXPECTED_TYPES = ['regular', 'casual', 'secondary', 'hours_leave', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
-  var logicStale = !L || EXPECTED_TYPES.some(function (t) { return !L.TYPES[t]; }) || !L.monthlyReport || !L.periodOfDate || !L.reportText;
+  var logicStale = !L || EXPECTED_TYPES.some(function (t) { return !L.TYPES[t]; }) || !L.monthlyReport || !L.periodOfDate || !L.reportText || !L.holidaysOnDate || !L.holidaysOriginOnDate || !L.HOLIDAYS;
   if (logicStale && location.protocol.indexOf('http') === 0) {
     try {
       if (!sessionStorage.getItem('egazaty_fresh_reload')) {
@@ -241,9 +249,9 @@
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) { var s = JSON.parse(raw); if (s && s.initial && s.entries) { if (L.CREWS.indexOf(s.crew) < 0) s.crew = 'B'; return s; } }
+      if (raw) { var s = JSON.parse(raw); if (s && s.initial && s.entries) { if (L.CREWS.indexOf(s.crew) < 0) s.crew = 'B'; if (!s.holidayOverrides || typeof s.holidayOverrides !== 'object') s.holidayOverrides = {}; return s; } }
     } catch (e) {}
-    return { initial: { regular: 0, casual: 0, secondary: 0, hours: 0 }, entries: {}, setupDone: false, crew: 'B' };
+    return { initial: { regular: 0, casual: 0, secondary: 0, hours: 0 }, entries: {}, setupDone: false, crew: 'B', holidayOverrides: {} };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -325,8 +333,12 @@
       var sh = L.crewShift(s, state.crew);
       var restCls = sh && sh.isFirstRest ? ' rest-first' : (sh && sh.isRest ? ' rest' : '');
       var restTag = sh && sh.isFirstRest ? '<div class="rest-tag">أول راحة</div>' : (sh && sh.isRest ? '<div class="rest-tag">راحة</div>' : '');
-      html += '<div class="day' + (s === today ? ' today' : '') + (dow === 5 ? ' fri' : '') + restCls + '" data-date="' + s + '">' +
-        '<div class="n">' + d + '</div>' + restTag + tag + '</div>';
+      var hols = L.holidaysOnDate(s, state.holidayOverrides);
+      var holTag = hols.map(function (h) {
+        return '<div class="hol-tag">🎉 ' + h.name.replace(/\*$/, '') + (h.status === 'moved' ? ' (مرحلة)' : '') + '</div>';
+      }).join('');
+      html += '<div class="day' + (s === today ? ' today' : '') + (dow === 5 ? ' fri' : '') + restCls + (hols.length ? ' holiday' : '') + '" data-date="' + s + '">' +
+        '<div class="n">' + d + '</div>' + holTag + restTag + tag + '</div>';
     }
     document.getElementById('grid').innerHTML = html;
     Array.prototype.forEach.call(document.querySelectorAll('.day[data-date]'), function (el) {
@@ -334,7 +346,8 @@
     });
     document.getElementById('legend').innerHTML =
       '<span><span class="sw" style="background:#14532d;border:2px solid #4ade80"></span>أول يوم راحة لفريق ' + state.crew + ' (الإضافي غالبًا)</span>' +
-      '<span><span class="sw" style="background:#12291c;border:1px solid #2f6b45"></span>يوم راحة</span>';
+      '<span><span class="sw" style="background:#12291c;border:1px solid #2f6b45"></span>يوم راحة</span>' +
+      '<span><span class="sw" style="background:#f59e0b;border:2px solid #f59e0b"></span>عطلة رسمية</span>';
   }
 
   function repRow(label, num, color, total) {
@@ -441,8 +454,42 @@
     document.getElementById('sheet-cur').textContent = restNote + (cur
       ? 'معلّم حاليًا: ' + (L.TYPES[cur] ? L.TYPES[cur].label : cur) + ' (' + (EFF_TEXT[cur] || '') + ') — اختار حاجة تانية للتغيير أو امسحها'
       : 'اختار تعليمة اليوم ده:');
+    // قسم العطلة الرسمية: الاسم، اقتراح الإضافي الكامل، وتبديل الترحيل/الإلغاء
+    var holHtml = '';
+    L.holidaysOnDate(dateStr, state.holidayOverrides).forEach(function (h) {
+      holHtml += '<div class="hol-box"><div class="hol-name">🎉 عطلة رسمية: ' + h.name + '</div>' +
+        '<div class="hol-note">' + (h.eid
+          ? 'دي من العيدين، ثابتة في يومها وما بتترحلش.'
+          : (h.status === 'moved'
+            ? 'العطلة دي مرحلة من يومها الأصلي (' + prettyDate(h.date) + ') للخميس ده.'
+            : 'لو الدولة رحّلتها للخميس اللي بعده (' + prettyDate(h.thu) + ') أو لغتها، بدّلها من هنا.')) + '</div>';
+      if (cur === 'overtime_full') {
+        holHtml += '<div class="hol-note">✅ معلّمة إضافي كامل، وهتتحسب في التقرير الشهري.</div>';
+      } else {
+        holHtml += '<button class="opt hol-work" data-hol-work="1">💪 نزلت شغل في العطلة؟ علّم إضافي كامل</button>';
+      }
+      if (!h.eid) {
+        if (h.status === 'moved') {
+          holHtml += '<button class="opt" data-hol-id="' + h.id + '" data-hol-set="actual">↩ ترجع في يومها (' + prettyDate(h.date) + ')</button>';
+        } else {
+          holHtml += '<button class="opt" data-hol-id="' + h.id + '" data-hol-set="moved">↪ مرحلة للخميس اللي بعده (' + prettyDate(h.thu) + ')</button>';
+        }
+        holHtml += '<button class="opt" data-hol-id="' + h.id + '" data-hol-set="off">✕ مش عطلة السنة دي</button>';
+      }
+      holHtml += '</div>';
+    });
+    L.holidaysOriginOnDate(dateStr, state.holidayOverrides).forEach(function (h) {
+      holHtml += '<div class="hol-box"><div class="hol-name">🎉 ' + h.name + '</div>' +
+        '<div class="hol-note">' + (h.status === 'moved'
+          ? 'العطلة دي مرحلة للخميس اللي بعده (' + prettyDate(h.thu) + '), فاليوم ده مش عطلة.'
+          : 'العطلة دي ملغية عندك السنة دي، فاليوم ده مش عطلة.') + '</div>' +
+        '<button class="opt" data-hol-id="' + h.id + '" data-hol-set="actual">↩ ترجع عطلة في يومها</button>' +
+        (h.status === 'off'
+          ? '<button class="opt" data-hol-id="' + h.id + '" data-hol-set="moved">↪ مرحلة للخميس اللي بعده (' + prettyDate(h.thu) + ')</button>' : '') +
+        '</div>';
+    });
     var order = EXPECTED_TYPES.filter(function (t) { return !!L.TYPES[t]; });
-    var html = order.map(function (t) {
+    var html = holHtml + order.map(function (t) {
       return '<button class="opt' + (cur === t ? ' sel' : '') + '" data-type="' + t + '">' +
         '<span class="dot" style="background:' + L.TYPES[t].color + '"></span>' + L.TYPES[t].label +
         '<span class="eff">' + EFF_TEXT[t] + '</span></button>';
@@ -450,12 +497,30 @@
     if (cur) html += '<button class="opt clear" data-type="">🗑 مسح التعليمة</button>';
     document.getElementById('sheet-opts').innerHTML = html;
     document.getElementById('sheet-bg').classList.add('open');
-    Array.prototype.forEach.call(document.querySelectorAll('#sheet-opts .opt'), function (el) {
+    Array.prototype.forEach.call(document.querySelectorAll('#sheet-opts .opt[data-type]'), function (el) {
       el.addEventListener('click', function () {
         var t = el.getAttribute('data-type');
         if (t) { state.entries[selectedDate] = t; toast('اتسجلت: ' + (L.TYPES[t] ? L.TYPES[t].label : t)); }
         else { delete state.entries[selectedDate]; toast('اتمسحت التعليمة والرصيد رجع'); }
         save(); closeSheet(); render();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#sheet-opts [data-hol-work]'), function (el) {
+      el.addEventListener('click', function () {
+        state.entries[selectedDate] = 'overtime_full';
+        save(); closeSheet(); render();
+        toast('اتسجلت إضافي كامل في العطلة');
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#sheet-opts [data-hol-set]'), function (el) {
+      el.addEventListener('click', function () {
+        var id = el.getAttribute('data-hol-id');
+        var set = el.getAttribute('data-hol-set');
+        if (set === 'actual') delete state.holidayOverrides[id];
+        else state.holidayOverrides[id] = set;
+        save(); render(); openSheet(selectedDate);
+        toast(set === 'moved' ? 'اترحلت العطلة للخميس اللي بعده'
+          : (set === 'off' ? 'اتلغت العطلة دي عندك' : 'رجعت العطلة في يومها'));
       });
     });
   }
@@ -512,7 +577,7 @@
     try {
       var s = JSON.parse(decodeURIComponent(escape(atob(text))));
       if (!s || !s.initial || !s.entries) throw new Error('bad');
-      state = s; if (L.CREWS.indexOf(state.crew) < 0) state.crew = 'B';
+      state = s; if (L.CREWS.indexOf(state.crew) < 0) state.crew = 'B'; if (!state.holidayOverrides || typeof state.holidayOverrides !== 'object') state.holidayOverrides = {};
       state.setupDone = true; save(); render();
       toast('رجعت بياناتك زي ما كانت');
     } catch (e) { toast('النسخة دي مش سليمة، اتأكد من اللصق'); }
