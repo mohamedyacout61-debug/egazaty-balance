@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>رصيد إجازاتي</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif; background:#0f172a; color:#e2e8f0; padding:14px 12px 90px; }
@@ -116,6 +121,12 @@
   </section>
 
   <section id="tab-settings" class="hidden">
+    <div class="panel" id="install-panel">
+      <h2>تثبيت التطبيق على الموبايل</h2>
+      <div class="hint" style="margin:0">ثبّت «رصيد إجازاتي» على شاشتك الرئيسية عشان يفتح زي التطبيقات ويشتغل من غير نت بعد أول فتح.</div>
+      <button class="btn hidden" id="install-btn">📲 تثبيت التطبيق</button>
+      <div class="hint" id="install-hint">لو زر التثبيت ما ظهرش: افتح قائمة المتصفح (⋮) واختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</div>
+    </div>
     <div class="panel">
       <h2>ورديتي</h2>
       <div class="hint" style="margin:0">اختار فريقك، والتقويم هيعلّم على أيام راحة الفريق ده وأول يوم راحة في كل راحة.</div>
@@ -145,6 +156,8 @@
     </div>
   </section>
 </div>
+
+<div style="text-align:center;color:#64748b;font-size:12px;margin-top:16px">محمد ياقوت — قسم الخلاط</div>
 
 <div class="tabs">
   <button data-tab="cal" class="active">📅 التقويم</button>
@@ -177,7 +190,7 @@
   };
   var EFF_TEXT = {
     regular: '−1 يوم اعتيادي', casual: '−1 يوم عارضة', secondary: '−1 يوم ثانوي',
-    half_hours: '−4 ساعات', half_regular: '−½ يوم اعتيادي',
+    hours_leave: '−8 ساعات', half_hours: '−4 ساعات', half_regular: '−½ يوم اعتيادي',
     overtime_full: 'من غير تغيير في الرصيد', overtime_rest: '+8 ساعات'
   };
 
@@ -313,7 +326,7 @@
     document.getElementById('sheet-cur').textContent = restNote + (cur
       ? 'معلّم حاليًا: ' + L.TYPES[cur].label + ' (' + EFF_TEXT[cur] + ') — اختار حاجة تانية للتغيير أو امسحها'
       : 'اختار تعليمة اليوم ده:');
-    var order = ['regular', 'casual', 'secondary', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
+    var order = ['regular', 'casual', 'secondary', 'hours_leave', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
     var html = order.map(function (t) {
       return '<button class="opt' + (cur === t ? ' sel' : '') + '" data-type="' + t + '">' +
         '<span class="dot" style="background:' + L.TYPES[t].color + '"></span>' + L.TYPES[t].label +
@@ -391,6 +404,37 @@
   });
 
   render();
+
+  // ===== التثبيت من الموقع (PWA) =====
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+  var deferredInstall = null;
+  var installBtn = document.getElementById('install-btn');
+  var installHint = document.getElementById('install-hint');
+  if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+    installHint.textContent = 'التطبيق متثبت على موبايلك خلاص ✅';
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstall = e;
+    installBtn.classList.remove('hidden');
+  });
+  installBtn.addEventListener('click', function () {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(function (choice) {
+      if (choice.outcome === 'accepted') {
+        installBtn.classList.add('hidden');
+        installHint.textContent = 'بيتثبت دلوقتي، هتلاقيه على الشاشة الرئيسية ✅';
+      }
+      deferredInstall = null;
+    });
+  });
+  window.addEventListener('appinstalled', function () {
+    installBtn.classList.add('hidden');
+    installHint.textContent = 'التطبيق اتثبت على موبايلك ✅';
+  });
 })();
 </script>
 </body>
