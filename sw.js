@@ -1,11 +1,11 @@
 // Service worker — رصيد إجازاتي: تشغيل أوفلاين بعد أول فتح
 // ملحوظة كاش: كل نسخة جديدة ترفع رقم الكاش ورقم ?v= لملف logic.js في index.html معًا،
 // عشان الملفات توصل متطابقة وما يحصلش index جديد مع logic قديم من كاش المتصفح.
-var CACHE = 'egazaty-v1.3';
+var CACHE = 'egazaty-v1.4';
 var ASSETS = [
   './',
   './index.html',
-  './logic.js?v=1.3',
+  './logic.js?v=1.4',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'

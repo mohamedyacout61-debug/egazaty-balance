@@ -129,5 +129,92 @@
     return out;
   }
 
-  return { TYPES: TYPES, EFFECTS: EFFECTS, KEYS: KEYS, CREWS: CREWS, computeBalances: computeBalances, warnings: warnings, fmt: fmt, crewShift: crewShift };
+  // ===== التقرير الشهري بنظام الشركة: الشهر من 23 إلى 22 ويسمى بشهر نهايته =====
+  var MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isoOf(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
+
+  // فترة شهر مسمى (year, month 0-11): من 23 الشهر اللي قبله إلى 22 الشهر المسمى
+  function periodRange(year, month) {
+    var startY = month === 0 ? year - 1 : year;
+    var startM = month === 0 ? 11 : month - 1;
+    return {
+      year: year, month: month,
+      start: isoOf(startY, startM, 23),
+      end: isoOf(year, month, 22),
+      label: 'شهر ' + MONTHS_AR[month] + ' ' + year,
+      rangeLabel: 'من 23 ' + MONTHS_AR[startM] + ' ' + startY + ' إلى 22 ' + MONTHS_AR[month] + ' ' + year
+    };
+  }
+
+  // الشهر المسمى اللي بيقع فيه تاريخ معين: يوم 23 فأكثر يروح للشهر اللي بعده
+  function periodOfDate(dateStr) {
+    var p = String(dateStr).split('-');
+    var y = +p[0], m = +p[1] - 1, d = +p[2];
+    if (d >= 23) { m += 1; if (m === 12) { m = 0; y += 1; } }
+    return periodRange(y, m);
+  }
+
+  // تقرير فترة: counts لكل نوع + مجاميع الإجازة والإضافي وحركة الساعات
+  function monthlyReport(entries, year, month) {
+    var period = periodRange(year, month);
+    var counts = {};
+    Object.keys(TYPES).forEach(function (t) { counts[t] = 0; });
+    if (entries) {
+      Object.keys(entries).forEach(function (date) {
+        if (date < period.start || date > period.end) return;
+        var type = entries[date];
+        if (counts.hasOwnProperty(type)) counts[type] += 1;
+      });
+    }
+    var leaveDays = counts.regular + counts.casual + counts.secondary + counts.hours_leave;
+    var hoursAdded = counts.overtime_rest * 8;
+    var hoursDeducted = counts.hours_leave * 8 + counts.half_hours * 4;
+    return {
+      period: period,
+      counts: counts,
+      leaveDays: leaveDays,
+      halfCount: counts.half_hours + counts.half_regular,
+      halfHoursDeducted: counts.half_hours * 4,
+      halfRegularDeducted: counts.half_regular * 0.5,
+      overtimeFullDays: counts.overtime_full,
+      overtimeRestDays: counts.overtime_rest,
+      overtimeDays: counts.overtime_full + counts.overtime_rest,
+      hoursAdded: hoursAdded,
+      hoursDeducted: hoursDeducted,
+      hoursNet: hoursAdded - hoursDeducted
+    };
+  }
+
+  // نص التقرير جاهز للنسخ والواتساب
+  function reportText(report, balances) {
+    var c = report.counts;
+    var lines = [];
+    lines.push('📊 تقرير ' + report.period.label + ' (' + report.period.rangeLabel + ')');
+    lines.push('محمد ياقوت — قسم الخلاط');
+    lines.push('');
+    lines.push('🌴 الإجازات: ' + fmt(report.leaveDays) + ' يوم');
+    lines.push('• اعتيادي: ' + fmt(c.regular) + ' يوم');
+    lines.push('• عارضة: ' + fmt(c.casual) + ' يوم');
+    lines.push('• ثانوي: ' + fmt(c.secondary) + ' يوم');
+    lines.push('• إجازة من الساعات: ' + fmt(c.hours_leave) + ' يوم (−' + fmt(c.hours_leave * 8) + ' ساعة)');
+    lines.push('• إذن نص يوم: ' + fmt(report.halfCount) + ' مرة' +
+      (report.halfCount ? ' (خصم ' + fmt(report.halfHoursDeducted) + ' ساعة و' + fmt(report.halfRegularDeducted) + ' يوم اعتيادي)' : ''));
+    lines.push('');
+    lines.push('💪 الإضافي: ' + fmt(report.overtimeDays) + ' يوم');
+    lines.push('• إضافي كامل: ' + fmt(report.overtimeFullDays) + ' يوم');
+    lines.push('• إضافي بدل راحة: ' + fmt(report.overtimeRestDays) + ' يوم (+' + fmt(report.hoursAdded) + ' ساعة)');
+    lines.push('');
+    lines.push('⏰ حركة الساعات في الشهر: زادت ' + fmt(report.hoursAdded) + ' ساعة، واتخصم ' + fmt(report.hoursDeducted) +
+      ' ساعة، والصافي ' + (report.hoursNet > 0 ? '+' : '') + fmt(report.hoursNet) + ' ساعة');
+    if (balances) {
+      lines.push('');
+      lines.push('📌 الرصيد المتبقي دلوقتي: اعتيادي ' + fmt(balances.regular) + ' يوم، عارضة ' + fmt(balances.casual) +
+        ' يوم، ثانوي ' + fmt(balances.secondary) + ' يوم، ساعات ' + fmt(balances.hours) + ' ساعة');
+    }
+    return lines.join('\n');
+  }
+
+  return { TYPES: TYPES, EFFECTS: EFFECTS, KEYS: KEYS, CREWS: CREWS, MONTHS_AR: MONTHS_AR, computeBalances: computeBalances, warnings: warnings, fmt: fmt, crewShift: crewShift, periodRange: periodRange, periodOfDate: periodOfDate, monthlyReport: monthlyReport, reportText: reportText };
 });

@@ -62,7 +62,15 @@
   .btn.secondary { background:#334155; }
   .btn.danger { background:#7f1d1d; }
   .tabs { position:fixed; bottom:0; right:0; left:0; background:#1e293b; border-top:1px solid #334155; display:flex; }
-  .tabs button { flex:1; background:none; border:0; color:#94a3b8; font-size:14px; padding:13px 0 16px; font-weight:700; }
+  .tabs button { flex:1; background:none; border:0; color:#94a3b8; font-size:13px; padding:13px 0 16px; font-weight:700; }
+  .rep-range { text-align:center; color:#94a3b8; font-size:13px; margin:-4px 0 10px; }
+  .rep-sec { font-size:15px; font-weight:800; margin:14px 0 2px; }
+  .rep-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #334155; font-size:15px; }
+  .rep-row:last-child { border-bottom:0; }
+  .rep-row .lbl { flex:1; color:#cbd5e1; }
+  .rep-row .num { font-weight:800; white-space:nowrap; }
+  .rep-row.total .lbl { color:#e2e8f0; font-weight:800; }
+  .rep-row.total .num { color:#2dd4bf; font-size:17px; }
   .tabs button.active { color:#2dd4bf; }
   .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none; align-items:flex-end; z-index:10; }
   .sheet-bg.open { display:flex; }
@@ -110,6 +118,21 @@
       <div class="grid" id="grid"></div>
       <div class="legend" id="legend"></div>
       <div class="hint">دوس على أي يوم عشان تعلّم عليه: إجازة، إذن نص يوم، أو إضافي. التعليمة الواحدة لليوم، وتقدر تغيّرها أو تمسحها في أي وقت.</div>
+    </div>
+  </section>
+
+  <section id="tab-report" class="hidden">
+    <div class="panel">
+      <div class="cal-head">
+        <button class="navbtn" id="report-next" aria-label="الشهر اللي بعده">‹</button>
+        <div class="title" id="report-title"></div>
+        <button class="navbtn" id="report-prev" aria-label="الشهر اللي قبله">›</button>
+      </div>
+      <div class="rep-range" id="report-range"></div>
+      <div id="report-body"></div>
+      <button class="btn" id="report-copy">📋 نسخ التقرير</button>
+      <button class="btn secondary hidden" id="report-share">📤 مشاركة التقرير</button>
+      <div class="hint">الشهر بنظام الشركة: بيبدأ يوم 23 وينتهي يوم 22، وبيتسمى بشهر نهايته. التقرير بيتحسب من تعليماتك في التقويم جوه الفترة دي.</div>
     </div>
   </section>
 
@@ -161,6 +184,7 @@
 
 <div class="tabs">
   <button data-tab="cal" class="active">📅 التقويم</button>
+  <button data-tab="report">📊 التقرير</button>
   <button data-tab="history">🧾 السجل</button>
   <button data-tab="settings">⚙️ الإعدادات</button>
 </div>
@@ -174,7 +198,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="logic.js?v=1.3"></script>
+<script src="logic.js?v=1.4"></script>
 <script>
 (function () {
   'use strict';
@@ -182,7 +206,7 @@
   // حماية من عدم تطابق الكاش: لو logic.js اللي وصل أقدم من الصفحة (نوع ناقص)،
   // أعد التحميل مرة واحدة برابط جديد يعدّي كاش المتصفح، بدل ما الضغط على اليوم يقع.
   var EXPECTED_TYPES = ['regular', 'casual', 'secondary', 'hours_leave', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
-  var logicStale = !L || EXPECTED_TYPES.some(function (t) { return !L.TYPES[t]; });
+  var logicStale = !L || EXPECTED_TYPES.some(function (t) { return !L.TYPES[t]; }) || !L.monthlyReport || !L.periodOfDate || !L.reportText;
   if (logicStale && location.protocol.indexOf('http') === 0) {
     try {
       if (!sessionStorage.getItem('egazaty_fresh_reload')) {
@@ -210,6 +234,9 @@
   var state = load();
   var view = new Date(); view.setDate(1);
   var selectedDate = null;
+  // التقرير الشهري بيفتح على فترة الشهر الحالي بنظام 23 إلى 22
+  var reportPeriod = L.periodOfDate(todayIso());
+  var reportView = { year: reportPeriod.year, month: reportPeriod.month };
 
   function load() {
     try {
@@ -274,6 +301,7 @@
     }).join('');
 
     renderCalendar();
+    renderReport(bal);
     renderHistory();
 
     L.KEYS.forEach(function (k) { document.getElementById('set-' + k).value = state.initial[k]; });
@@ -308,6 +336,79 @@
       '<span><span class="sw" style="background:#14532d;border:2px solid #4ade80"></span>أول يوم راحة لفريق ' + state.crew + ' (الإضافي غالبًا)</span>' +
       '<span><span class="sw" style="background:#12291c;border:1px solid #2f6b45"></span>يوم راحة</span>';
   }
+
+  function repRow(label, num, color, total) {
+    return '<div class="rep-row' + (total ? ' total' : '') + '">' +
+      (color ? '<div class="dot" style="background:' + color + '"></div>' : '') +
+      '<div class="lbl">' + label + '</div><div class="num">' + num + '</div></div>';
+  }
+
+  function currentReport() {
+    var rep = L.monthlyReport(state.entries, reportView.year, reportView.month);
+    var bal = L.computeBalances(state.initial, state.entries).balances;
+    return { rep: rep, bal: bal };
+  }
+
+  function renderReport(bal) {
+    var rep = L.monthlyReport(state.entries, reportView.year, reportView.month);
+    var c = rep.counts;
+    document.getElementById('report-title').textContent = 'تقرير ' + rep.period.label;
+    document.getElementById('report-range').textContent = rep.period.rangeLabel;
+    var halfDetail = rep.halfCount
+      ? ' (خصم ' + L.fmt(rep.halfHoursDeducted) + ' ساعة و' + L.fmt(rep.halfRegularDeducted) + ' يوم اعتيادي)' : '';
+    document.getElementById('report-body').innerHTML =
+      '<div class="rep-sec">🌴 الإجازات</div>' +
+      repRow('إجمالي أيام الإجازة', L.fmt(rep.leaveDays) + ' يوم', null, true) +
+      repRow('اعتيادي', L.fmt(c.regular) + ' يوم', L.TYPES.regular.color) +
+      repRow('عارضة', L.fmt(c.casual) + ' يوم', L.TYPES.casual.color) +
+      repRow('ثانوي', L.fmt(c.secondary) + ' يوم', L.TYPES.secondary.color) +
+      repRow('إجازة من الساعات (−' + L.fmt(c.hours_leave * 8) + ' ساعة)', L.fmt(c.hours_leave) + ' يوم', L.TYPES.hours_leave.color) +
+      repRow('إذن نص يوم' + halfDetail, L.fmt(rep.halfCount) + ' مرة', L.TYPES.half_hours.color) +
+      '<div class="rep-sec">💪 الإضافي</div>' +
+      repRow('إجمالي أيام الإضافي', L.fmt(rep.overtimeDays) + ' يوم', null, true) +
+      repRow('إضافي كامل', L.fmt(rep.overtimeFullDays) + ' يوم', L.TYPES.overtime_full.color) +
+      repRow('إضافي بدل راحة (+' + L.fmt(rep.hoursAdded) + ' ساعة)', L.fmt(rep.overtimeRestDays) + ' يوم', L.TYPES.overtime_rest.color) +
+      '<div class="rep-sec">⏰ حركة الساعات في الشهر</div>' +
+      repRow('ساعات اتضافت', '+' + L.fmt(rep.hoursAdded) + ' ساعة') +
+      repRow('ساعات اتخصمت', '−' + L.fmt(rep.hoursDeducted) + ' ساعة') +
+      repRow('الصافي', (rep.hoursNet > 0 ? '+' : '') + L.fmt(rep.hoursNet) + ' ساعة', null, true) +
+      '<div class="rep-sec">📌 الرصيد المتبقي دلوقتي</div>' +
+      repRow('اعتيادي', L.fmt(bal.regular) + ' يوم', META.regular.color) +
+      repRow('عارضة', L.fmt(bal.casual) + ' يوم', META.casual.color) +
+      repRow('ثانوي', L.fmt(bal.secondary) + ' يوم', META.secondary.color) +
+      repRow('ساعات', L.fmt(bal.hours) + ' ساعة', META.hours.color);
+    var shareBtn = document.getElementById('report-share');
+    if (navigator.share) shareBtn.classList.remove('hidden');
+  }
+
+  function shiftReport(delta) {
+    var m = reportView.month + delta, y = reportView.year;
+    if (m < 0) { m = 11; y -= 1; }
+    if (m > 11) { m = 0; y += 1; }
+    reportView = { year: y, month: m };
+    render();
+  }
+  document.getElementById('report-prev').addEventListener('click', function () { shiftReport(-1); });
+  document.getElementById('report-next').addEventListener('click', function () { shiftReport(1); });
+
+  function copyText(text, doneMsg) {
+    var done = function () { toast(doneMsg); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+    else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta); done();
+    }
+  }
+  document.getElementById('report-copy').addEventListener('click', function () {
+    var r = currentReport();
+    copyText(L.reportText(r.rep, r.bal), 'اتنسخ التقرير، الصقه في واتساب');
+  });
+  document.getElementById('report-share').addEventListener('click', function () {
+    var r = currentReport();
+    if (navigator.share) navigator.share({ text: L.reportText(r.rep, r.bal) }).catch(function () {});
+  });
 
   function renderHistory() {
     var dates = Object.keys(state.entries).sort().reverse();
@@ -368,7 +469,7 @@
     btn.addEventListener('click', function () {
       Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
-      ['cal', 'history', 'settings'].forEach(function (t) {
+      ['cal', 'report', 'history', 'settings'].forEach(function (t) {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.getAttribute('data-tab'));
       });
       window.scrollTo(0, 0);
