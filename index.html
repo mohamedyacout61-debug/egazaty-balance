@@ -174,11 +174,24 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="logic.js"></script>
+<script src="logic.js?v=1.3"></script>
 <script>
 (function () {
   'use strict';
   var L = window.EgazatyLogic;
+  // حماية من عدم تطابق الكاش: لو logic.js اللي وصل أقدم من الصفحة (نوع ناقص)،
+  // أعد التحميل مرة واحدة برابط جديد يعدّي كاش المتصفح، بدل ما الضغط على اليوم يقع.
+  var EXPECTED_TYPES = ['regular', 'casual', 'secondary', 'hours_leave', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
+  var logicStale = !L || EXPECTED_TYPES.some(function (t) { return !L.TYPES[t]; });
+  if (logicStale && location.protocol.indexOf('http') === 0) {
+    try {
+      if (!sessionStorage.getItem('egazaty_fresh_reload')) {
+        sessionStorage.setItem('egazaty_fresh_reload', '1');
+        location.replace(location.pathname + '?fresh=' + Date.now());
+        return;
+      }
+    } catch (e) {}
+  }
   var KEY = 'egazaty_v1';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DOW = ['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
@@ -280,7 +293,7 @@
       var s = iso(y, m, d);
       var dow = new Date(y, m, d).getDay();
       var type = state.entries[s];
-      var tag = type ? '<div class="tag" style="background:' + L.TYPES[type].color + '">' + L.TYPES[type].short + '</div>' : '';
+      var tag = (type && L.TYPES[type]) ? '<div class="tag" style="background:' + L.TYPES[type].color + '">' + L.TYPES[type].short + '</div>' : '';
       var sh = L.crewShift(s, state.crew);
       var restCls = sh && sh.isFirstRest ? ' rest-first' : (sh && sh.isRest ? ' rest' : '');
       var restTag = sh && sh.isFirstRest ? '<div class="rest-tag">أول راحة</div>' : (sh && sh.isRest ? '<div class="rest-tag">راحة</div>' : '');
@@ -302,9 +315,10 @@
     if (!dates.length) { box.innerHTML = '<div class="empty-msg">لسه مفيش حركات. علّم على يوم من التقويم وهتظهر هنا.</div>'; return; }
     box.innerHTML = dates.map(function (s) {
       var type = state.entries[s];
-      return '<div class="row"><div class="dot" style="background:' + L.TYPES[type].color + '"></div>' +
-        '<div class="info"><div class="t">' + L.TYPES[type].label + '</div><div class="d">' + prettyDate(s) + '</div></div>' +
-        '<div class="eff">' + EFF_TEXT[type] + '</div>' +
+      var meta = L.TYPES[type] || { color: '#64748b', label: type };
+      return '<div class="row"><div class="dot" style="background:' + meta.color + '"></div>' +
+        '<div class="info"><div class="t">' + meta.label + '</div><div class="d">' + prettyDate(s) + '</div></div>' +
+        '<div class="eff">' + (EFF_TEXT[type] || '') + '</div>' +
         '<button class="del" data-del="' + s + '">حذف</button></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (el) {
@@ -324,9 +338,9 @@
     var restNote = sh && sh.isFirstRest ? 'ده أول يوم راحة لفريق ' + state.crew + ' — '
       : (sh && sh.isRest ? 'ده يوم راحة لفريق ' + state.crew + ' (اليوم ' + sh.restPos + ' من ' + sh.restLen + ') — ' : '');
     document.getElementById('sheet-cur').textContent = restNote + (cur
-      ? 'معلّم حاليًا: ' + L.TYPES[cur].label + ' (' + EFF_TEXT[cur] + ') — اختار حاجة تانية للتغيير أو امسحها'
+      ? 'معلّم حاليًا: ' + (L.TYPES[cur] ? L.TYPES[cur].label : cur) + ' (' + (EFF_TEXT[cur] || '') + ') — اختار حاجة تانية للتغيير أو امسحها'
       : 'اختار تعليمة اليوم ده:');
-    var order = ['regular', 'casual', 'secondary', 'hours_leave', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
+    var order = EXPECTED_TYPES.filter(function (t) { return !!L.TYPES[t]; });
     var html = order.map(function (t) {
       return '<button class="opt' + (cur === t ? ' sel' : '') + '" data-type="' + t + '">' +
         '<span class="dot" style="background:' + L.TYPES[t].color + '"></span>' + L.TYPES[t].label +
@@ -338,7 +352,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#sheet-opts .opt'), function (el) {
       el.addEventListener('click', function () {
         var t = el.getAttribute('data-type');
-        if (t) { state.entries[selectedDate] = t; toast('اتسجلت: ' + L.TYPES[t].label); }
+        if (t) { state.entries[selectedDate] = t; toast('اتسجلت: ' + (L.TYPES[t] ? L.TYPES[t].label : t)); }
         else { delete state.entries[selectedDate]; toast('اتمسحت التعليمة والرصيد رجع'); }
         save(); closeSheet(); render();
       });
@@ -407,7 +421,9 @@
 
   // ===== التثبيت من الموقع (PWA) =====
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      if (reg && reg.update) reg.update().catch(function () {});
+    }).catch(function () {});
   }
   var deferredInstall = null;
   var installBtn = document.getElementById('install-btn');

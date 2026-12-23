@@ -1,9 +1,11 @@
 // Service worker — رصيد إجازاتي: تشغيل أوفلاين بعد أول فتح
-var CACHE = 'egazaty-v1.2';
+// ملحوظة كاش: كل نسخة جديدة ترفع رقم الكاش ورقم ?v= لملف logic.js في index.html معًا،
+// عشان الملفات توصل متطابقة وما يحصلش index جديد مع logic قديم من كاش المتصفح.
+var CACHE = 'egazaty-v1.3';
 var ASSETS = [
   './',
   './index.html',
-  './logic.js',
+  './logic.js?v=1.3',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'
@@ -11,8 +13,14 @@ var ASSETS = [
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })
-      .then(function () { return self.skipWaiting(); })
+    caches.open(CACHE).then(function (c) {
+      // reload: تجاوز كاش HTTP عشان التخزين المسبق يجيب النسخة الجديدة فعلًا
+      return Promise.all(ASSETS.map(function (url) {
+        return fetch(new Request(url, { cache: 'reload' })).then(function (res) {
+          if (res && res.ok) return c.put(url, res);
+        }).catch(function () {});
+      }));
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -26,13 +34,17 @@ self.addEventListener('activate', function (e) {
   );
 });
 
-// الشبكة أولًا عشان التحديثات توصل، والكاش بديل أوفلاين
+// الشبكة أولًا مع إعادة تحقق (no-cache) عشان التحديثات توصل متطابقة، والكاش بديل أوفلاين
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  var sameOrigin = new URL(e.request.url).origin === self.location.origin;
+  var request = sameOrigin ? new Request(e.request, { cache: 'no-cache' }) : e.request;
   e.respondWith(
-    fetch(e.request).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+    fetch(request).then(function (res) {
+      if (res && res.ok) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+      }
       return res;
     }).catch(function () {
       return caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
