@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>رصيد إجازاتي</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif; background:#0f172a; color:#e2e8f0; padding:14px 12px 90px; }
+  h1 { font-size:22px; margin:4px 0 2px; }
+  .sub { color:#94a3b8; font-size:13px; margin-bottom:14px; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .card { background:#1e293b; border-radius:16px; padding:14px; border-top:5px solid #334155; }
+  .card .name { font-size:14px; color:#cbd5e1; }
+  .card .val { font-size:34px; font-weight:800; line-height:1.15; }
+  .card .unit { font-size:13px; color:#94a3b8; font-weight:400; }
+  .card .meta { font-size:12px; color:#94a3b8; margin-top:2px; }
+  .card.neg .val { color:#f87171; }
+  .card.low .val { color:#fbbf24; }
+  .warn { border-radius:12px; padding:10px 12px; font-size:14px; margin-bottom:8px; }
+  .warn.negative { background:#450a0a; color:#fecaca; border:1px solid #b91c1c; }
+  .warn.low { background:#451a03; color:#fde68a; border:1px solid #b45309; }
+  .panel { background:#1e293b; border-radius:16px; padding:14px; margin-bottom:12px; }
+  .panel h2 { font-size:16px; margin:0 0 10px; }
+  .cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .cal-head .title { font-size:17px; font-weight:700; }
+  .navbtn { background:#334155; color:#e2e8f0; border:0; border-radius:10px; width:42px; height:42px; font-size:20px; }
+  .dow, .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+  .dow div { text-align:center; font-size:12px; color:#94a3b8; padding:2px 0; }
+  .day { background:#0f172a; border:1px solid #334155; border-radius:10px; min-height:56px; padding:4px 2px; text-align:center; cursor:pointer; }
+  .day .n { font-size:15px; font-weight:700; }
+  .day .tag { font-size:10px; margin-top:3px; border-radius:6px; padding:1px 2px; color:#fff; line-height:1.5; }
+  .day.empty { background:transparent; border-color:transparent; cursor:default; }
+  .day.today { border-color:#facc15; border-width:2px; }
+  .day.fri { background:#172033; }
+  .hint { font-size:12px; color:#94a3b8; margin-top:10px; }
+  .row { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #334155; }
+  .row:last-child { border-bottom:0; }
+  .dot { width:14px; height:14px; border-radius:50%; flex:none; }
+  .row .info { flex:1; }
+  .row .info .t { font-size:15px; font-weight:600; }
+  .row .info .d { font-size:12px; color:#94a3b8; }
+  .row .eff { font-size:13px; color:#cbd5e1; white-space:nowrap; }
+  .del { background:#450a0a; color:#fca5a5; border:1px solid #b91c1c; border-radius:9px; padding:7px 10px; font-size:13px; }
+  .empty-msg { color:#94a3b8; font-size:14px; text-align:center; padding:14px 0; }
+  label.f { display:block; font-size:14px; margin:10px 0 4px; color:#cbd5e1; }
+  input[type=number] { width:100%; padding:12px; font-size:17px; border-radius:10px; border:1px solid #475569; background:#0f172a; color:#fff; }
+  .btn { display:block; width:100%; padding:14px; font-size:16px; font-weight:700; border:0; border-radius:12px; background:#0d9488; color:#fff; margin-top:14px; }
+  .btn.secondary { background:#334155; }
+  .btn.danger { background:#7f1d1d; }
+  .tabs { position:fixed; bottom:0; right:0; left:0; background:#1e293b; border-top:1px solid #334155; display:flex; }
+  .tabs button { flex:1; background:none; border:0; color:#94a3b8; font-size:14px; padding:13px 0 16px; font-weight:700; }
+  .tabs button.active { color:#2dd4bf; }
+  .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none; align-items:flex-end; z-index:10; }
+  .sheet-bg.open { display:flex; }
+  .sheet { background:#1e293b; width:100%; border-radius:20px 20px 0 0; padding:18px 14px 26px; max-height:88vh; overflow:auto; }
+  .sheet h3 { margin:0 0 4px; font-size:17px; }
+  .sheet .cur { color:#94a3b8; font-size:13px; margin-bottom:12px; }
+  .opt { display:flex; align-items:center; gap:10px; width:100%; text-align:right; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:12px; padding:13px; font-size:15px; margin-bottom:8px; }
+  .opt .eff { margin-inline-start:auto; font-size:12px; color:#94a3b8; white-space:nowrap; }
+  .opt.sel { border-color:#2dd4bf; border-width:2px; }
+  .opt.clear { color:#fca5a5; justify-content:center; font-weight:700; }
+  .toast { position:fixed; bottom:84px; right:50%; transform:translateX(50%); background:#134e4a; color:#ccfbf1; padding:10px 18px; border-radius:999px; font-size:14px; display:none; z-index:20; white-space:nowrap; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<h1>🌴 رصيد إجازاتي</h1>
+<div class="sub">سجلّك الشخصي — علّم على اليوم والرصيد يتحسب لوحده</div>
+
+<div id="setup" class="panel hidden">
+  <h2>أول مرة؟ دخّل رصيدك الحالي</h2>
+  <div class="hint" style="margin:0 0 6px">اكتب الرصيد اللي معاك دلوقتي في كل خانة، وبعد كده كل إجازة تعلّم عليها هتتخصم لوحدها. تقدر تعدّل الأرقام دي في أي وقت من «الإعدادات».</div>
+  <label class="f">اعتيادي (أيام)</label><input type="number" id="in-regular" inputmode="decimal" min="0" step="0.5" placeholder="0">
+  <label class="f">عارضة (أيام)</label><input type="number" id="in-casual" inputmode="decimal" min="0" step="0.5" placeholder="0">
+  <label class="f">ثانوي (أيام)</label><input type="number" id="in-secondary" inputmode="decimal" min="0" step="0.5" placeholder="0">
+  <label class="f">ساعات (ساعات)</label><input type="number" id="in-hours" inputmode="decimal" min="0" step="1" placeholder="0">
+  <button class="btn" id="setup-save">حفظ وابدأ</button>
+</div>
+
+<div id="main">
+  <div id="warnings"></div>
+  <div class="cards" id="cards"></div>
+
+  <section id="tab-cal">
+    <div class="panel">
+      <div class="cal-head">
+        <button class="navbtn" id="next-month" aria-label="الشهر اللي بعده">‹</button>
+        <div class="title" id="cal-title"></div>
+        <button class="navbtn" id="prev-month" aria-label="الشهر اللي قبله">›</button>
+      </div>
+      <div class="dow"><div>السبت</div><div>الأحد</div><div>الاتنين</div><div>التلات</div><div>الأربع</div><div>الخميس</div><div>الجمعة</div></div>
+      <div class="grid" id="grid"></div>
+      <div class="hint">دوس على أي يوم عشان تعلّم عليه: إجازة، إذن نص يوم، أو إضافي. التعليمة الواحدة لليوم، وتقدر تغيّرها أو تمسحها في أي وقت.</div>
+    </div>
+  </section>
+
+  <section id="tab-history" class="hidden">
+    <div class="panel">
+      <h2>سجل الحركات</h2>
+      <div id="history"></div>
+    </div>
+  </section>
+
+  <section id="tab-settings" class="hidden">
+    <div class="panel">
+      <h2>الرصيد الابتدائي</h2>
+      <div class="hint" style="margin:0">ده الرصيد اللي بدأت بيه. لو عدّلته، الأرصدة المتبقية هتتحسب من جديد من السجل كله.</div>
+      <label class="f">اعتيادي (أيام)</label><input type="number" id="set-regular" inputmode="decimal" step="0.5">
+      <label class="f">عارضة (أيام)</label><input type="number" id="set-casual" inputmode="decimal" step="0.5">
+      <label class="f">ثانوي (أيام)</label><input type="number" id="set-secondary" inputmode="decimal" step="0.5">
+      <label class="f">ساعات (ساعات)</label><input type="number" id="set-hours" inputmode="decimal" step="1">
+      <button class="btn" id="settings-save">حفظ الرصيد الابتدائي</button>
+    </div>
+    <div class="panel">
+      <h2>نسخة احتياطية</h2>
+      <div class="hint" style="margin:0">انسخ بياناتك واحفظها في أي مكان، ولو غيّرت الموبايل الصقها هنا ترجع زي ما هي.</div>
+      <button class="btn secondary" id="backup-copy">نسخ بياناتي</button>
+      <label class="f">استرجاع من نسخة</label>
+      <input type="text" id="backup-input" placeholder="الصق النسخة هنا" style="width:100%;padding:12px;font-size:14px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff">
+      <button class="btn secondary" id="backup-restore">استرجاع</button>
+    </div>
+    <div class="panel">
+      <h2>تصفير السجل</h2>
+      <div class="hint" style="margin:0">يمسح كل التعليمات من التقويم والسجل، ويخلي الرصيد الابتدائي زي ما هو.</div>
+      <button class="btn danger" id="reset-entries">مسح كل الحركات</button>
+    </div>
+  </section>
+</div>
+
+<div class="tabs">
+  <button data-tab="cal" class="active">📅 التقويم</button>
+  <button data-tab="history">🧾 السجل</button>
+  <button data-tab="settings">⚙️ الإعدادات</button>
+</div>
+
+<div class="sheet-bg" id="sheet-bg">
+  <div class="sheet">
+    <h3 id="sheet-title"></h3>
+    <div class="cur" id="sheet-cur"></div>
+    <div id="sheet-opts"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.EgazatyLogic;
+  var KEY = 'egazaty_v1';
+  var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var DOW = ['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+  var META = {
+    regular:   { name: 'اعتيادي', unit: 'يوم',  color: '#2563eb' },
+    casual:    { name: 'عارضة',   unit: 'يوم',  color: '#9333ea' },
+    secondary: { name: 'ثانوي',   unit: 'يوم',  color: '#db2777' },
+    hours:     { name: 'ساعات',   unit: 'ساعة', color: '#d97706' }
+  };
+  var EFF_TEXT = {
+    regular: '−1 يوم اعتيادي', casual: '−1 يوم عارضة', secondary: '−1 يوم ثانوي',
+    half_hours: '−4 ساعات', half_regular: '−½ يوم اعتيادي',
+    overtime_full: 'من غير تغيير في الرصيد', overtime_rest: '+8 ساعات'
+  };
+
+  var state = load();
+  var view = new Date(); view.setDate(1);
+  var selectedDate = null;
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { var s = JSON.parse(raw); if (s && s.initial && s.entries) return s; }
+    } catch (e) {}
+    return { initial: { regular: 0, casual: 0, secondary: 0, hours: 0 }, entries: {}, setupDone: false };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
+  function todayIso() { var t = new Date(); return iso(t.getFullYear(), t.getMonth(), t.getDate()); }
+  function prettyDate(s) {
+    var p = s.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return DOW[d.getDay()] + ' ' + (+p[2]) + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0];
+  }
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    setTimeout(function () { t.style.display = 'none'; }, 2200);
+  }
+
+  function render() {
+    document.getElementById('setup').classList.toggle('hidden', !!state.setupDone);
+    document.getElementById('main').classList.toggle('hidden', !state.setupDone);
+    if (!state.setupDone) return;
+
+    var res = L.computeBalances(state.initial, state.entries);
+    var bal = res.balances;
+
+    // التنبيهات
+    var w = L.warnings(bal);
+    document.getElementById('warnings').innerHTML = w.map(function (x) {
+      return '<div class="warn ' + x.level + '">' + (x.level === 'negative' ? '⛔ ' : '⚠️ ') + x.text + '</div>';
+    }).join('');
+
+    // كروت الأرصدة
+    document.getElementById('cards').innerHTML = L.KEYS.map(function (k) {
+      var limit = k === 'hours' ? 8 : 2;
+      var cls = bal[k] < 0 ? ' neg' : (bal[k] <= limit ? ' low' : '');
+      return '<div class="card' + cls + '" style="border-top-color:' + META[k].color + '">' +
+        '<div class="name">' + META[k].name + ' — المتبقي</div>' +
+        '<div class="val">' + L.fmt(bal[k]) + ' <span class="unit">' + META[k].unit + '</span></div>' +
+        '<div class="meta">بدأت بـ ' + L.fmt(state.initial[k]) + ' · استخدمت ' + L.fmt(res.used[k]) + '</div></div>';
+    }).join('');
+
+    renderCalendar();
+    renderHistory();
+
+    L.KEYS.forEach(function (k) { document.getElementById('set-' + k).value = state.initial[k]; });
+  }
+
+  function renderCalendar() {
+    var y = view.getFullYear(), m = view.getMonth();
+    document.getElementById('cal-title').textContent = MONTHS[m] + ' ' + y;
+    var first = new Date(y, m, 1);
+    // الأسبوع يبدأ السبت: السبت=6 في getDay
+    var lead = (first.getDay() + 1) % 7;
+    var days = new Date(y, m + 1, 0).getDate();
+    var today = todayIso();
+    var html = '';
+    for (var i = 0; i < lead; i++) html += '<div class="day empty"></div>';
+    for (var d = 1; d <= days; d++) {
+      var s = iso(y, m, d);
+      var dow = new Date(y, m, d).getDay();
+      var type = state.entries[s];
+      var tag = type ? '<div class="tag" style="background:' + L.TYPES[type].color + '">' + L.TYPES[type].short + '</div>' : '';
+      html += '<div class="day' + (s === today ? ' today' : '') + (dow === 5 ? ' fri' : '') + '" data-date="' + s + '">' +
+        '<div class="n">' + d + '</div>' + tag + '</div>';
+    }
+    document.getElementById('grid').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.day[data-date]'), function (el) {
+      el.addEventListener('click', function () { openSheet(el.getAttribute('data-date')); });
+    });
+  }
+
+  function renderHistory() {
+    var dates = Object.keys(state.entries).sort().reverse();
+    var box = document.getElementById('history');
+    if (!dates.length) { box.innerHTML = '<div class="empty-msg">لسه مفيش حركات. علّم على يوم من التقويم وهتظهر هنا.</div>'; return; }
+    box.innerHTML = dates.map(function (s) {
+      var type = state.entries[s];
+      return '<div class="row"><div class="dot" style="background:' + L.TYPES[type].color + '"></div>' +
+        '<div class="info"><div class="t">' + L.TYPES[type].label + '</div><div class="d">' + prettyDate(s) + '</div></div>' +
+        '<div class="eff">' + EFF_TEXT[type] + '</div>' +
+        '<button class="del" data-del="' + s + '">حذف</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (el) {
+      el.addEventListener('click', function () {
+        var s = el.getAttribute('data-del');
+        delete state.entries[s]; save(); render();
+        toast('اتحذفت الحركة والرصيد رجع');
+      });
+    });
+  }
+
+  function openSheet(dateStr) {
+    selectedDate = dateStr;
+    var cur = state.entries[dateStr];
+    document.getElementById('sheet-title').textContent = prettyDate(dateStr);
+    document.getElementById('sheet-cur').textContent = cur
+      ? 'معلّم حاليًا: ' + L.TYPES[cur].label + ' (' + EFF_TEXT[cur] + ') — اختار حاجة تانية للتغيير أو امسحها'
+      : 'اختار تعليمة اليوم ده:';
+    var order = ['regular', 'casual', 'secondary', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
+    var html = order.map(function (t) {
+      return '<button class="opt' + (cur === t ? ' sel' : '') + '" data-type="' + t + '">' +
+        '<span class="dot" style="background:' + L.TYPES[t].color + '"></span>' + L.TYPES[t].label +
+        '<span class="eff">' + EFF_TEXT[t] + '</span></button>';
+    }).join('');
+    if (cur) html += '<button class="opt clear" data-type="">🗑 مسح التعليمة</button>';
+    document.getElementById('sheet-opts').innerHTML = html;
+    document.getElementById('sheet-bg').classList.add('open');
+    Array.prototype.forEach.call(document.querySelectorAll('#sheet-opts .opt'), function (el) {
+      el.addEventListener('click', function () {
+        var t = el.getAttribute('data-type');
+        if (t) { state.entries[selectedDate] = t; toast('اتسجلت: ' + L.TYPES[t].label); }
+        else { delete state.entries[selectedDate]; toast('اتمسحت التعليمة والرصيد رجع'); }
+        save(); closeSheet(); render();
+      });
+    });
+  }
+  function closeSheet() { document.getElementById('sheet-bg').classList.remove('open'); }
+  document.getElementById('sheet-bg').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+
+  document.getElementById('prev-month').addEventListener('click', function () { view.setMonth(view.getMonth() - 1); renderCalendar(); });
+  document.getElementById('next-month').addEventListener('click', function () { view.setMonth(view.getMonth() + 1); renderCalendar(); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (btn) {
+    btn.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      ['cal', 'history', 'settings'].forEach(function (t) {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.getAttribute('data-tab'));
+      });
+      window.scrollTo(0, 0);
+    });
+  });
+
+  function readInputs(prefix) {
+    var out = {};
+    L.KEYS.forEach(function (k) {
+      var v = parseFloat(document.getElementById(prefix + k).value);
+      out[k] = isFinite(v) ? v : 0;
+    });
+    return out;
+  }
+  document.getElementById('setup-save').addEventListener('click', function () {
+    state.initial = readInputs('in-'); state.setupDone = true; save(); render();
+    toast('اتحفظ رصيدك، ابدأ علّم على أيامك');
+  });
+  document.getElementById('settings-save').addEventListener('click', function () {
+    state.initial = readInputs('set-'); save(); render();
+    toast('اتعدّل الرصيد الابتدائي واتحسب من جديد');
+  });
+  document.getElementById('reset-entries').addEventListener('click', function () {
+    if (!confirm('متأكد؟ كل الحركات هتتمسح والرصيد هيرجع للابتدائي.')) return;
+    state.entries = {}; save(); render(); toast('اتمسحت كل الحركات');
+  });
+  document.getElementById('backup-copy').addEventListener('click', function () {
+    var text = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    var done = function () { toast('اتنسخت بياناتك، احفظها في مكان أمين'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+    else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta); done();
+    }
+  });
+  document.getElementById('backup-restore').addEventListener('click', function () {
+    var text = document.getElementById('backup-input').value.trim();
+    try {
+      var s = JSON.parse(decodeURIComponent(escape(atob(text))));
+      if (!s || !s.initial || !s.entries) throw new Error('bad');
+      state = s; state.setupDone = true; save(); render();
+      toast('رجعت بياناتك زي ما كانت');
+    } catch (e) { toast('النسخة دي مش سليمة، اتأكد من اللصق'); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
