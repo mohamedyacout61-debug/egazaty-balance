@@ -33,6 +33,14 @@
   .day.empty { background:transparent; border-color:transparent; cursor:default; }
   .day.today { border-color:#facc15; border-width:2px; }
   .day.fri { background:#172033; }
+  .day.rest { background:#12291c; border-color:#2f6b45; }
+  .day.rest-first { background:#14532d; border:2px solid #4ade80; }
+  .day .rest-tag { font-size:9.5px; color:#86efac; font-weight:700; margin-top:2px; line-height:1.4; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:10px; font-size:12px; color:#cbd5e1; }
+  .legend .sw { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin-inline-end:5px; }
+  .crew-row { display:flex; gap:8px; margin:8px 0 4px; }
+  .crew-row button { flex:1; padding:13px 0; font-size:17px; font-weight:800; border-radius:12px; border:1px solid #475569; background:#0f172a; color:#94a3b8; }
+  .crew-row button.active { background:#14532d; border:2px solid #4ade80; color:#bbf7d0; }
   .hint { font-size:12px; color:#94a3b8; margin-top:10px; }
   .row { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #334155; }
   .row:last-child { border-bottom:0; }
@@ -76,6 +84,9 @@
   <label class="f">عارضة (أيام)</label><input type="number" id="in-casual" inputmode="decimal" min="0" step="0.5" placeholder="0">
   <label class="f">ثانوي (أيام)</label><input type="number" id="in-secondary" inputmode="decimal" min="0" step="0.5" placeholder="0">
   <label class="f">ساعات (ساعات)</label><input type="number" id="in-hours" inputmode="decimal" min="0" step="1" placeholder="0">
+  <label class="f">انت في وردية أنهي فريق؟</label>
+  <div class="crew-row" id="setup-crew"></div>
+  <div class="hint" style="margin:0">عشان التقويم يعلّم لك على أول يوم راحة لفريقك، وهو اليوم اللي بيبقى فيه الإضافي غالبًا.</div>
   <button class="btn" id="setup-save">حفظ وابدأ</button>
 </div>
 
@@ -92,6 +103,7 @@
       </div>
       <div class="dow"><div>السبت</div><div>الأحد</div><div>الاتنين</div><div>التلات</div><div>الأربع</div><div>الخميس</div><div>الجمعة</div></div>
       <div class="grid" id="grid"></div>
+      <div class="legend" id="legend"></div>
       <div class="hint">دوس على أي يوم عشان تعلّم عليه: إجازة، إذن نص يوم، أو إضافي. التعليمة الواحدة لليوم، وتقدر تغيّرها أو تمسحها في أي وقت.</div>
     </div>
   </section>
@@ -104,6 +116,11 @@
   </section>
 
   <section id="tab-settings" class="hidden">
+    <div class="panel">
+      <h2>ورديتي</h2>
+      <div class="hint" style="margin:0">اختار فريقك، والتقويم هيعلّم على أيام راحة الفريق ده وأول يوم راحة في كل راحة.</div>
+      <div class="crew-row" id="settings-crew"></div>
+    </div>
     <div class="panel">
       <h2>الرصيد الابتدائي</h2>
       <div class="hint" style="margin:0">ده الرصيد اللي بدأت بيه. لو عدّلته، الأرصدة المتبقية هتتحسب من جديد من السجل كله.</div>
@@ -171,9 +188,9 @@
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) { var s = JSON.parse(raw); if (s && s.initial && s.entries) return s; }
+      if (raw) { var s = JSON.parse(raw); if (s && s.initial && s.entries) { if (L.CREWS.indexOf(s.crew) < 0) s.crew = 'B'; return s; } }
     } catch (e) {}
-    return { initial: { regular: 0, casual: 0, secondary: 0, hours: 0 }, entries: {}, setupDone: false };
+    return { initial: { regular: 0, casual: 0, secondary: 0, hours: 0 }, entries: {}, setupDone: false, crew: 'B' };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -189,7 +206,24 @@
     setTimeout(function () { t.style.display = 'none'; }, 2200);
   }
 
+  function renderCrewPickers() {
+    ['setup-crew', 'settings-crew'].forEach(function (id) {
+      var box = document.getElementById(id);
+      box.innerHTML = L.CREWS.map(function (c) {
+        return '<button type="button" data-crew="' + c + '"' + (state.crew === c ? ' class="active"' : '') + '>فريق ' + c + '</button>';
+      }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function (btn) {
+        btn.addEventListener('click', function () {
+          state.crew = btn.getAttribute('data-crew');
+          save(); render();
+          if (state.setupDone) toast('بقيت فريق ' + state.crew + '، والتقويم اتحدّث على راحاته');
+        });
+      });
+    });
+  }
+
   function render() {
+    renderCrewPickers();
     document.getElementById('setup').classList.toggle('hidden', !!state.setupDone);
     document.getElementById('main').classList.toggle('hidden', !state.setupDone);
     if (!state.setupDone) return;
@@ -234,13 +268,19 @@
       var dow = new Date(y, m, d).getDay();
       var type = state.entries[s];
       var tag = type ? '<div class="tag" style="background:' + L.TYPES[type].color + '">' + L.TYPES[type].short + '</div>' : '';
-      html += '<div class="day' + (s === today ? ' today' : '') + (dow === 5 ? ' fri' : '') + '" data-date="' + s + '">' +
-        '<div class="n">' + d + '</div>' + tag + '</div>';
+      var sh = L.crewShift(s, state.crew);
+      var restCls = sh && sh.isFirstRest ? ' rest-first' : (sh && sh.isRest ? ' rest' : '');
+      var restTag = sh && sh.isFirstRest ? '<div class="rest-tag">أول راحة</div>' : (sh && sh.isRest ? '<div class="rest-tag">راحة</div>' : '');
+      html += '<div class="day' + (s === today ? ' today' : '') + (dow === 5 ? ' fri' : '') + restCls + '" data-date="' + s + '">' +
+        '<div class="n">' + d + '</div>' + restTag + tag + '</div>';
     }
     document.getElementById('grid').innerHTML = html;
     Array.prototype.forEach.call(document.querySelectorAll('.day[data-date]'), function (el) {
       el.addEventListener('click', function () { openSheet(el.getAttribute('data-date')); });
     });
+    document.getElementById('legend').innerHTML =
+      '<span><span class="sw" style="background:#14532d;border:2px solid #4ade80"></span>أول يوم راحة لفريق ' + state.crew + ' (الإضافي غالبًا)</span>' +
+      '<span><span class="sw" style="background:#12291c;border:1px solid #2f6b45"></span>يوم راحة</span>';
   }
 
   function renderHistory() {
@@ -267,9 +307,12 @@
     selectedDate = dateStr;
     var cur = state.entries[dateStr];
     document.getElementById('sheet-title').textContent = prettyDate(dateStr);
-    document.getElementById('sheet-cur').textContent = cur
+    var sh = L.crewShift(dateStr, state.crew);
+    var restNote = sh && sh.isFirstRest ? 'ده أول يوم راحة لفريق ' + state.crew + ' — '
+      : (sh && sh.isRest ? 'ده يوم راحة لفريق ' + state.crew + ' (اليوم ' + sh.restPos + ' من ' + sh.restLen + ') — ' : '');
+    document.getElementById('sheet-cur').textContent = restNote + (cur
       ? 'معلّم حاليًا: ' + L.TYPES[cur].label + ' (' + EFF_TEXT[cur] + ') — اختار حاجة تانية للتغيير أو امسحها'
-      : 'اختار تعليمة اليوم ده:';
+      : 'اختار تعليمة اليوم ده:');
     var order = ['regular', 'casual', 'secondary', 'half_hours', 'half_regular', 'overtime_rest', 'overtime_full'];
     var html = order.map(function (t) {
       return '<button class="opt' + (cur === t ? ' sel' : '') + '" data-type="' + t + '">' +
@@ -341,7 +384,8 @@
     try {
       var s = JSON.parse(decodeURIComponent(escape(atob(text))));
       if (!s || !s.initial || !s.entries) throw new Error('bad');
-      state = s; state.setupDone = true; save(); render();
+      state = s; if (L.CREWS.indexOf(state.crew) < 0) state.crew = 'B';
+      state.setupDone = true; save(); render();
       toast('رجعت بياناتك زي ما كانت');
     } catch (e) { toast('النسخة دي مش سليمة، اتأكد من اللصق'); }
   });
